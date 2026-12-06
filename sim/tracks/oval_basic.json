@@ -1,0 +1,93 @@
+{
+  "name": "oval_basic",
+  "width_mm": 2400,
+  "height_mm": 1400,
+  "line_width_mm": 18.0,
+  "strokes": [
+    {
+      "kind": "line",
+      "points_mm": [[320.0, 350.0], [1650.0, 350.0]],
+      "width_mm": 18.0
+    },
+    {
+      "kind": "arc",
+      "center_mm": [1650.0, 675.0],
+      "radius_mm": 325.0,
+      "start_deg": -90.0,
+      "end_deg": 90.0,
+      "width_mm": 18.0
+    },
+    {
+      "kind": "line",
+      "points_mm": [[1650.0, 1000.0], [1050.0, 1000.0]],
+      "width_mm": 18.0
+    },
+    {
+      "kind": "dashed",
+      "points_mm": [[1050.0, 1000.0], [910.0, 1000.0]],
+      "width_mm": 18.0,
+      "dash_pattern_mm": [40.0, 60.0]
+    },
+    {
+      "kind": "line",
+      "points_mm": [[910.0, 1000.0], [550.0, 1000.0]],
+      "width_mm": 18.0
+    },
+    {
+      "kind": "arc",
+      "center_mm": [550.0, 825.0],
+      "radius_mm": 175.0,
+      "start_deg": 90.0,
+      "end_deg": 270.0,
+      "width_mm": 18.0
+    },
+    {
+      "kind": "line",
+      "points_mm": [[550.0, 650.0], [1050.0, 650.0]],
+      "width_mm": 18.0
+    }
+  ],
+  "invert_zones": [],
+  "start_zone": {
+    "kind": "thin_line",
+    "cx_mm": 400.0,
+    "cy_mm": 350.0,
+    "heading_deg": 0.0,
+    "width_mm": 300.0,
+    "height_mm": 300.0,
+    "line_width_mm": 18.0,
+    "bar_length_mm": 120.0
+  },
+  "finish_zone": {
+    "kind": "solid_box",
+    "cx_mm": 1200.0,
+    "cy_mm": 650.0,
+    "heading_deg": 0.0,
+    "width_mm": 300.0,
+    "height_mm": 300.0,
+    "border_width_mm": 18.0,
+    "bar_length_mm": 120.0
+  },
+  "speed_bumps": [],
+  "obstacles": [],
+  "optics": {
+    "white_albedo": 0.90,
+    "black_albedo": 0.06,
+    "glossiness": 0.12,
+    "shininess": 64.0,
+    "friction_mu": 0.85
+  },
+  "lighting": {
+    "ambient_ir": 0.04,
+    "lamps": [
+      {
+        "x_mm": 1200.0,
+        "y_mm": 700.0,
+        "z_mm": 1400.0,
+        "intensity": 1.0,
+        "ir_ratio": 0.30,
+        "color_rgb": [1.0, 0.97, 0.92]
+      }
+    ]
+  }
+}

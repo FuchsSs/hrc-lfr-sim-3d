@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HRC 2026 — 2D Field Editor</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="dot"></span>
+      <strong>HRC 2026</strong>
+      <span class="subtitle">2D Field Editor (1 px = 1 mm)</span>
+    </div>
+
+    <div class="topbar-group">
+      <label class="inline-label">Preset
+        <select id="presetSelect" title="Saved tracks in sim/tracks/"></select>
+      </label>
+      <button id="btnLoadPreset" class="btn">Load</button>
+      <button id="btnNewTrack" class="btn">New</button>
+    </div>
+
+    <div class="topbar-group">
+      <label class="inline-label">Name
+        <input id="trackNameInput" type="text" value="hrc_2026_full" pattern="[A-Za-z0-9_-]+" />
+      </label>
+      <button id="btnSaveActivate" class="btn btn-primary" title="Save to sim/tracks/<name>.json and update sim/tracks/active.json for MuJoCo Studio hot-reload">
+        Save &amp; Hot-Reload
+      </button>
+      <button id="btnSaveOnly" class="btn" title="Save without updating active.json">Save</button>
+    </div>
+
+    <div class="topbar-group">
+      <button id="btnRobotDesigner" class="btn" title="Design robot, sensors & upload STEP/STL CAD">🤖 Robot &amp; CAD</button>
+      <button id="btnSensorLab" class="btn" title="Measure sensor sensitivity, SNR & thresholds">📡 Sensor Lab</button>
+      <button id="btnImportJson" class="btn">Import JSON</button>
+      <input id="fileImportInput" type="file" accept=".json,application/json" hidden />
+      <button id="btnExportJson" class="btn">Export JSON</button>
+      <button id="btnUndo" class="btn" title="Undo (Ctrl+Z)">Undo</button>
+      <button id="btnRedo" class="btn" title="Redo (Ctrl+Y)">Redo</button>
+    </div>
+
+    <div id="statusBadge" class="status-badge">Ready</div>
+  </header>
+
+  <main class="workspace">
+    <aside class="tool-rail">
+      <div class="rail-section">Tools</div>
+      <button class="tool-btn active" data-tool="select" title="Select & drag elements (V)">
+        <span class="key">V</span> Select / Move
+      </button>
+      <button class="tool-btn" data-tool="line" title="Straight line; hold Shift to snap 15 deg (L)">
+        <span class="key">L</span> Line (Shift 15°)
+      </button>
+      <button class="tool-btn" data-tool="arc" title="Circular arc R >= 100 mm: Center -> Start -> End (A)">
+        <span class="key">A</span> Arc (R ≥ 100)
+      </button>
+      <button class="tool-btn" data-tool="pen" title="Freehand pen stroke (P)">
+        <span class="key">P</span> Freehand Pen
+      </button>
+      <button class="tool-btn" data-tool="dashed" title="Dashed segment with configurable dash & gap (D)">
+        <span class="key">D</span> Dashed Line
+      </button>
+      <button class="tool-btn" data-tool="erase" title="Click near any item to erase (E)">
+        <span class="key">E</span> Erase
+      </button>
+
+      <div class="rail-section">Zones &amp; 3D</div>
+      <button class="tool-btn" data-tool="invert" title="Drag rectangle for black mat / white line invert zone (I)">
+        <span class="key">I</span> Invert Zone
+      </button>
+      <button class="tool-btn" data-tool="start" title="Click (or drag heading) to place Start marker (S)">
+        <span class="key">S</span> Start Marker
+      </button>
+      <button class="tool-btn" data-tool="robot_pose" title="Click & drag on field to place 3D Robot (R)">
+        <span class="key">R</span> Move Robot
+      </button>
+      <button class="tool-btn" data-tool="finish" title="Click (or drag heading) to place Finish zone (F)">
+        <span class="key">F</span> Finish Zone
+      </button>
+      <button class="tool-btn" data-tool="bump" title="Click to place 3D Speed Bump Group (B)">
+        <span class="key">B</span> Speed Bumps
+      </button>
+      <button class="tool-btn" data-tool="obstacle" title="Click to place 3D Obstacle / Penalty Prop (O)">
+        <span class="key">O</span> Obstacle / Prop
+      </button>
+      <button class="tool-btn" data-tool="lamp" title="Click to place 3D IR Lamp (M)">
+        <span class="key">M</span> IR Lamp
+      </button>
+
+      <div class="rail-section">View</div>
+      <label class="chk-row"><input id="chkSnapGrid" type="checkbox" /> Grid Snap (10 mm)</label>
+      <label class="chk-row"><input id="chkShowGrid" type="checkbox" checked /> Show Grid</label>
+      <label class="chk-row"><input id="chkEnforceR100" type="checkbox" checked /> Enforce R ≥ 100</label>
+      <button id="btnFitView" class="btn btn-full">Fit Field</button>
+      <button id="btnDeleteSelected" class="btn btn-danger btn-full">Delete Selected</button>
+    </aside>
+
+    <section class="canvas-wrap">
+      <canvas id="fieldCanvas"></canvas>
+      <div class="canvas-hud">
+        <span id="hudCoords">X: 0.0 mm | Y: 0.0 mm</span>
+        <span id="hudMeasure">Tool: Select / Move</span>
+        <span id="hudZoom">Zoom: 100%</span>
+      </div>
+    </section>
+
+    <aside class="inspector">
+      <div class="panel">
+        <h3>Field &amp; Stroke Defaults</h3>
+        <div class="form-grid">
+          <label>Width (mm)<input id="fieldWidth" type="number" min="300" max="12000" step="100" value="3000" /></label>
+          <label>Height (mm)<input id="fieldHeight" type="number" min="300" max="12000" step="100" value="2000" /></label>
+          <label>Line W (mm)<input id="strokeWidth" type="number" min="4" max="60" step="1" value="18" /></label>
+          <label>Dash (mm)<input id="dashLen" type="number" min="5" max="300" step="5" value="40" /></label>
+          <label>Gap (mm)<input id="gapLen" type="number" min="5" max="300" step="5" value="60" /></label>
+        </div>
+      </div>
+
+      <div class="panel" id="selectionPanel">
+        <h3 id="selectionTitle">Tool / Selection</h3>
+        <div id="selectionBody" class="selection-body"></div>
+      </div>
+
+      <div class="panel">
+        <h3>Start &amp; Finish Zones</h3>
+        <div class="form-grid">
+          <label>Start Kind
+            <select id="startKind">
+              <option value="thin_line">thin_line</option>
+              <option value="border_box">border_box</option>
+              <option value="solid_box">solid_box</option>
+            </select>
+          </label>
+          <label>Start Hdg (°)<input id="startHeading" type="number" step="5" value="0" /></label>
+          <label>Finish Kind
+            <select id="finishKind">
+              <option value="border_box">border_box</option>
+              <option value="solid_box">solid_box</option>
+              <option value="thin_line">thin_line</option>
+            </select>
+          </label>
+          <label>Finish Hdg (°)<input id="finishHeading" type="number" step="5" value="0" /></label>
+          <label>Finish W (mm)<input id="finishWidth" type="number" min="100" max="600" step="10" value="300" /></label>
+          <label>Finish H (mm)<input id="finishHeight" type="number" min="100" max="600" step="10" value="300" /></label>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Speed Bump Defaults</h3>
+        <div class="form-grid">
+          <label>Count<input id="bumpCount" type="number" min="1" max="20" value="3" /></label>
+          <label>Spacing (mm)<input id="bumpSpacing" type="number" min="20" max="500" step="5" value="100" /></label>
+          <label>Length (mm)<input id="bumpLength" type="number" min="20" max="400" step="5" value="100" /></label>
+          <label>Width (mm)<input id="bumpWidth" type="number" min="4" max="100" step="1" value="18" /></label>
+          <label>Height (mm)<input id="bumpHeight" type="number" min="1" max="30" step="0.5" value="6" /></label>
+          <label>Color
+            <select id="bumpColor">
+              <option value="white">white</option>
+              <option value="black">black</option>
+              <option value="yellow">yellow</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Obstacle Defaults</h3>
+        <div class="form-grid">
+          <label>Shape
+            <select id="obsShape">
+              <option value="cylinder">cylinder</option>
+              <option value="box">box</option>
+            </select>
+          </label>
+          <label>Role
+            <select id="obsRole">
+              <option value="track_obstacle">track_obstacle</option>
+              <option value="penalty_prop">penalty_prop</option>
+            </select>
+          </label>
+          <label>Diam / W (mm)<input id="obsDiam" type="number" min="5" max="200" step="1" value="20" /></label>
+          <label>Height (mm)<input id="obsHeight" type="number" min="10" max="200" step="5" value="50" /></label>
+          <label>Color
+            <select id="obsColor">
+              <option value="yellow">yellow</option>
+              <option value="white">white</option>
+              <option value="red">red</option>
+              <option value="black">black</option>
+            </select>
+          </label>
+          <label>Penalty (s)<input id="obsPenalty" type="number" min="0" max="60" step="0.5" value="5" /></label>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Surface Optics &amp; Lighting</h3>
+        <div class="slider-row">
+          <label>Glossiness <span id="valGlossiness">0.15</span></label>
+          <input id="optGlossiness" type="range" min="0" max="1" step="0.01" value="0.15" />
+        </div>
+        <div class="slider-row">
+          <label>Friction &mu; <span id="valFriction">0.85</span></label>
+          <input id="optFriction" type="range" min="0.1" max="2.0" step="0.05" value="0.85" />
+        </div>
+        <div class="slider-row">
+          <label>Ambient IR <span id="valAmbientIr">0.05</span></label>
+          <input id="optAmbientIr" type="range" min="0" max="1" step="0.01" value="0.05" />
+        </div>
+        <div class="form-grid">
+          <label>Shininess<input id="optShininess" type="number" min="1" max="512" step="4" value="64" /></label>
+          <label>Lamp Z (mm)<input id="lampZ" type="number" min="100" max="5000" step="50" value="1500" /></label>
+          <label>Lamp Int.<input id="lampIntensity" type="number" min="0" max="10" step="0.1" value="1.0" /></label>
+          <label>IR Ratio<input id="lampIrRatio" type="number" min="0" max="2" step="0.05" value="0.35" /></label>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Objects Summary</h3>
+        <div id="objectsSummary" class="objects-summary"></div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Robot & Sensor Designer Modal -->
+  <div id="robotModal" class="modal hidden">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <strong>Robot, CAD (.STEP / .STL) &amp; Sensor Designer</strong>
+        <button id="btnCloseRobotModal" class="btn">✕</button>
+      </div>
+      <div class="modal-body designer-grid">
+        <div class="designer-left">
+          <div class="panel">
+            <h3>Chassis &amp; 3D CAD Mesh</h3>
+            <div class="form-grid">
+              <label>Body Shape
+                <select id="robBodyShape">
+                  <option value="box">box</option>
+                  <option value="rounded">rounded</option>
+                  <option value="delta">delta</option>
+                  <option value="circle">circle</option>
+                  <option value="cad_mesh">cad_mesh (.STEP/.STL)</option>
+                </select>
+              </label>
+              <label>CAD Unit
+                <select id="cadUnit">
+                  <option value="mm">mm</option>
+                  <option value="m">m</option>
+                  <option value="cm">cm</option>
+                </select>
+              </label>
+              <label>Mass (g)<input id="robMass" type="number" min="100" max="3000" step="10" value="550" /></label>
+              <label>Wheel Ø (mm)<input id="robWheelDia" type="number" min="20" max="100" step="1" value="40" /></label>
+              <label>Track W (mm)<input id="robTrackW" type="number" min="60" max="250" step="1" value="135" /></label>
+              <label>Friction μ<input id="robFriction" type="number" min="0.2" max="2.0" step="0.05" value="0.85" /></label>
+            </div>
+            <div style="margin-top:8px;display:flex;gap:6px;align-items:center;">
+              <button id="btnUploadCad" class="btn">Upload .STEP / .STL</button>
+              <input id="cadFileInput" type="file" accept=".step,.stp,.stl,.obj,.ply,.glb" hidden />
+              <span id="cadFileLabel" class="subtitle" style="font-size:11px;color:#8b949e;">No CAD loaded</span>
+            </div>
+            <div class="form-grid" style="margin-top:6px;">
+              <label>Mesh Scale<input id="robMeshScale" type="number" step="0.01" value="1.0" /></label>
+              <label>Offset Z (mm)<input id="robMeshOffZ" type="number" step="1" value="0" /></label>
+              <label>Rot Z (°)<input id="robMeshRotZ" type="number" step="5" value="0" /></label>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h3>IR Sensor Array (3..16 Eyes)</h3>
+            <div class="form-grid">
+              <label>Sensors<input id="robSensorCount" type="number" min="3" max="16" step="1" value="5" /></label>
+              <label>Layout
+                <select id="robSensorLayout">
+                  <option value="line">line</option>
+                  <option value="arc">arc</option>
+                  <option value="v">v</option>
+                  <option value="custom">custom (drag)</option>
+                </select>
+              </label>
+              <label>Arc R (mm)<input id="robArcR" type="number" min="30" max="250" step="5" value="95" /></label>
+              <label>V Angle (°)<input id="robVAngle" type="number" min="5" max="80" step="5" value="30" /></label>
+              <label>Height Z (mm)<input id="robSensorH" type="number" min="2" max="25" step="0.5" value="9" /></label>
+              <label class="chk-row" style="margin-top:16px;"><input id="robMirrorLR" type="checkbox" checked /> Mirror L/R</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="designer-right">
+          <div class="panel" style="height:100%;display:flex;flex-direction:column;">
+            <h3>2D Robot &amp; Sensor Layout (Drag Sensors on 10 mm Grid)</h3>
+            <canvas id="robotDesignerCanvas" width="420" height="360" style="background:#090c10;border:1px solid #30363d;border-radius:6px;width:100%;flex:1;"></canvas>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;">
+              <span id="robotDesignerHint" style="font-size:11px;color:#8b949e;">Drag any sensor dot to customize layout</span>
+              <button id="btnSaveRobot" class="btn btn-primary">Save Robot &amp; Sync 3D</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sensor Sensitivity Lab Modal -->
+  <div id="sensorLabModal" class="modal hidden">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <strong>Sensor Sensitivity &amp; Calibration Lab (3D MuJoCo Sweep)</strong>
+        <button id="btnCloseSensorLab" class="btn">✕</button>
+      </div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:10px;">
+        <div style="display:flex;gap:10px;align-items:center;">
+          <label class="inline-label">Line Width (mm)
+            <input id="sweepLineWidth" type="number" min="10" max="35" step="1" value="18" style="width:70px;" />
+          </label>
+          <button id="btnRunSweep" class="btn btn-primary">Đo Cảm Biến &amp; Độ Nhạy</button>
+          <span id="sweepStatus" style="font-size:12px;color:#8b949e;"></span>
+        </div>
+        <canvas id="sweepChartCanvas" width="760" height="220" style="background:#090c10;border:1px solid #30363d;border-radius:6px;width:100%;"></canvas>
+        <div style="overflow:auto;max-height:240px;">
+          <table class="lab-table" id="sweepResultsTable">
+            <thead>
+              <tr>
+                <th>Eye</th>
+                <th>Min (0..1023)</th>
+                <th>Max (0..1023)</th>
+                <th>Contrast</th>
+                <th>SNR (dB)</th>
+                <th>Edge (/mm)</th>
+                <th>Rec Thresh</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
