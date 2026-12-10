@@ -2,6 +2,8 @@
 
 Phần mềm mô phỏng xe dò line **HRC 2026** dựa trên vật lý 3D thực (**MuJoCo 4.1.0 + MuJoCo Studio**), biên dịch trực tiếp firmware STM32F103C8T6 (`HRC_2026_Official_Working_v5_4EyeLog`) sang thư viện `.so` để chạy vòng lặp điều khiển 1 kHz sát thực tế.
 
+> **Tổng kết phần cứng & linh kiện:** Xem chi tiết BOM, sơ đồ đấu nối và thông số cơ khí tại [`HARDWARE.md`](./HARDWARE.md) (và repo PCB KiCad 10 tại [`HRC_ROBOT_2026`](https://github.com/FuchsSs/HRC_ROBOT_2026)).
+
 ## Tính năng chính
 - **Mô phỏng vật lý 3D thực (MuJoCo 4.1.0):** Lực ly tâm, độ bám lốp ($\mu$), trượt bánh L/R, lực nén từng bánh, góc nghiêng Roll/Pitch/Yaw, cạ gầm, gờ giảm tốc 3D, vật cản + cảm biến laser ToF VL53L1X (50 Hz).
 - **Chạy trực tiếp firmware STM32 C++ (`libhrc_v5_fw.so`):** Hỗ trợ đầy đủ FSM, PID, đảo màu nền đen/trắng, nét đứt, tránh vật cản, đọc/chỉnh tham số `g_cfg` trực tiếp khi xe đang chạy.
